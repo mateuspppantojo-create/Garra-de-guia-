@@ -24,16 +24,10 @@ document.querySelectorAll(".faq-question").forEach(function (question) {
     question.addEventListener("click", function () {
         const answer = document.getElementById(this.getAttribute("aria-controls"));
         const isExpanded = this.getAttribute("aria-expanded") === "true";
-        const icon = this.querySelector("i");
 
         this.setAttribute("aria-expanded", String(!isExpanded));
         if (answer) {
             answer.hidden = isExpanded;
-        }
-
-        if (icon) {
-            icon.classList.toggle("fa-plus", isExpanded);
-            icon.classList.toggle("fa-minus", !isExpanded);
         }
     });
 });
@@ -43,50 +37,69 @@ if (currentYear) {
     currentYear.textContent = String(new Date().getFullYear());
 }
 
-/* BLOOM FIELD BACKGROUND MOTION */
-const bloomMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+/* TRAINING CAROUSEL */
+document.querySelectorAll("[data-training-carousel]").forEach(function (carousel) {
+    const track = carousel.querySelector("[data-carousel-track]");
+    const slides = Array.from(carousel.querySelectorAll("[data-carousel-slide]"));
+    const previousButton = carousel.querySelector("[data-carousel-previous]");
+    const nextButton = carousel.querySelector("[data-carousel-next]");
+    const dots = Array.from(carousel.parentElement.querySelectorAll("[data-carousel-dot]"));
 
-if (!bloomMotion.matches) {
-    const bloomRoot = document.documentElement;
-    const seedPhase = function (seed) {
-        let hash = seed | 0;
-        hash = Math.imul(hash ^ (hash >>> 16), 0x21f0aaad);
-        hash = Math.imul(hash ^ (hash >>> 15), 0x735a2d97);
-        return ((hash ^ (hash >>> 15)) >>> 0) / 4294967296 * Math.PI * 2;
-    };
-    const blobs = [
-        { x: 65.34, y: 44.62, px: seedPhase(101), py: seedPhase(102) },
-        { x: 28.07, y: 74.48, px: seedPhase(201), py: seedPhase(202) },
-        { x: 52.42, y: 19.94, px: seedPhase(301), py: seedPhase(302) },
-        { x: 80.31, y: 84.47, px: seedPhase(401), py: seedPhase(402) }
-    ];
-    let startTime;
+    if (!track || !slides.length || !previousButton || !nextButton || dots.length !== slides.length) {
+        return;
+    }
 
-    const animateBloom = function (timestamp) {
-        if (startTime === undefined) {
-            startTime = timestamp;
-        }
+    let activeIndex = 0;
 
-        const t = (timestamp - startTime) / 1000;
-        const ph = t * 0.77;
-        const amt = 1.00;
-        const dir = 1;
-        const spin = ph * dir;
-
-        blobs.forEach(function (blob, index) {
-            const x = blob.x + (Math.sin(spin * 0.55 + blob.px) - Math.sin(blob.px)) * 14 * amt;
-            const y = blob.y + (Math.sin(spin * 0.43 + blob.py) - Math.sin(blob.py)) * 14 * amt;
-            const n = index + 1;
-
-            bloomRoot.style.setProperty("--bloom-x-" + n, x + "%");
-            bloomRoot.style.setProperty("--bloom-y-" + n, y + "%");
+    const showSlide = function (index) {
+        const nextIndex = (index % slides.length + slides.length) % slides.length;
+        track.scrollTo({
+            left: slides[nextIndex].offsetLeft - track.offsetLeft,
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
         });
-
-        window.requestAnimationFrame(animateBloom);
+        setActiveSlide(nextIndex);
     };
 
-    window.requestAnimationFrame(animateBloom);
-}
+    const setActiveSlide = function (index) {
+        activeIndex = index;
+        slides.forEach(function (slide, slideIndex) {
+            slide.classList.toggle("is-active", slideIndex === activeIndex);
+        });
+        dots.forEach(function (dot, dotIndex) {
+            dot.setAttribute("aria-pressed", String(dotIndex === activeIndex));
+        });
+    };
+
+    previousButton.addEventListener("click", function () {
+        showSlide(activeIndex - 1);
+    });
+
+    nextButton.addEventListener("click", function () {
+        showSlide(activeIndex + 1);
+    });
+
+    dots.forEach(function (dot, index) {
+        dot.addEventListener("click", function () {
+            showSlide(index);
+        });
+    });
+
+    let scrollTimer;
+    track.addEventListener("scroll", function () {
+        window.clearTimeout(scrollTimer);
+        scrollTimer = window.setTimeout(function () {
+            const trackPosition = track.getBoundingClientRect().left;
+            const closestIndex = slides.reduce(function (closest, slide, index) {
+                const currentDistance = Math.abs(slide.getBoundingClientRect().left - trackPosition);
+                const closestDistance = Math.abs(slides[closest].getBoundingClientRect().left - trackPosition);
+                return currentDistance < closestDistance ? index : closest;
+            }, 0);
+            setActiveSlide(closestIndex);
+        }, 80);
+    });
+
+    setActiveSlide(0);
+});
 
 /* SCROLL REVEALS */
 document.querySelectorAll(
